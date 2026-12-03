@@ -1,10 +1,11 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap");
 :root{color-scheme:light dark;
---bg:light-dark(#f3f5f9,#0f131b);--surface:light-dark(#fff,#181e29);--surface-2:light-dark(#e8edf5,#232b39);
---text:light-dark(#151b28,#e9edf5);--muted:light-dark(#5a6577,#a3aec0);--border:light-dark(#d6dde9,#303a4b);
---accent:light-dark(#2747b8,#8aa4ff);--on:light-dark(#fff,#0f131b);--soft:light-dark(#e5eaff,#222d52);
---ok:light-dark(#167044,#5fd08a);--err:light-dark(#b4232d,#ff7a6b)}
+--bg:light-dark(#f7f3eb,#16110f);--surface:light-dark(#fffdf8,#211a17);--surface-2:light-dark(#efe8dc,#2b221e);
+--text:light-dark(#18202b,#f1ebe4);--muted:light-dark(#66707a,#b3a89d);--border:light-dark(#ded5c8,#3a302a);
+--accent:light-dark(#c8172c,#ff5a6a);--on:light-dark(#fff,#16110f);--soft:light-dark(#f8e3e5,#3a1a1e);
+--ok:light-dark(#176b42,#5fd08a);--err:light-dark(#b4232d,#ff7a6b)}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--accent)}
 .barra{background:var(--surface);border-bottom:1px solid var(--border)}
 .barra .in,.wrap{max-width:880px;margin:0 auto;padding-left:16px;padding-right:16px}
@@ -29,8 +30,8 @@ select,input[type=date],input[type=number],input[type=text]{font:inherit;padding
 .opts{display:grid;gap:8px}
 .opts label{display:flex;gap:10px;padding:10px 12px;border:2px solid var(--border);border-radius:12px;cursor:pointer}
 .opts label:has(input:checked){border-color:var(--accent);background:var(--soft)}
-.opts label.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,transparent)}
-.opts label.wrong{border-color:var(--err);background:color-mix(in srgb,var(--err) 15%,transparent)}
+.opts label.right,.opts label.right:has(input:checked){border-color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,transparent)}
+.opts label.wrong,.opts label.wrong:has(input:checked){border-color:var(--err);background:color-mix(in srgb,var(--err) 15%,transparent)}
 .why{margin:10px 0 0;padding:10px 12px;background:var(--surface-2);border-radius:10px;font-size:15px}
 .clear{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;min-height:36px;margin-top:6px}
 details.card summary{cursor:pointer;font-weight:700;min-height:32px}
@@ -41,3 +42,6 @@ table{width:100%;border-collapse:collapse;background:var(--surface);font-size:15
 .row>label{max-width:100%;min-width:0}
 .row select{max-width:100%;text-overflow:ellipsis}
 input[type=file]{max-width:100%}
+.opts input:disabled+span{cursor:default}
+.marca-r{font-weight:800}
+.why.ok{border-left:5px solid var(--ok)}.why.mal{border-left:5px solid var(--err)}

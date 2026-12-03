@@ -23,8 +23,8 @@
 <div class="row"><button class="btn sec" id="exp">Exportar progreso</button><label class="small">Importar: <input type="file" id="imp" accept="application/json"></label></div>
 </div>
 <div id="run" hidden>
-<div class="top row"><span class="clock" id="clock"></span><span id="cnt" class="muted"></span><button class="btn" id="fin">Corregir</button><button class="btn sec" id="salir">Salir</button></div>
-<div id="res"></div><div id="list"></div>
+<div class="top row"><span class="clock" id="clock"></span><span id="cnt" class="muted"></span><button class="btn sec" id="fin">Terminar</button><button class="btn sec" id="salir">Salir</button></div>
+<div id="res"></div><div id="list"></div><div class="row"><button class="btn" id="sig">Siguiente</button></div>
 </div>
 </main>
 <script src="preguntas.js"></script><script src="preguntas2.js"></script><script src="generador.js"></script>
@@ -49,22 +49,29 @@ function empezar(m){
  else if(m==='nuevas'){const s=T.get('visto',{}),f=banco.filter(q=>!s[q.q]);if(!f.length)return alert('Ya has visto todo el banco.');partes=[['Preguntas nuevas',T.mezcla(f).slice(0,30)]]}
  else{const v=$('tema').value;partes=[['Test '+v,T.mezcla(banco.filter(q=>q.t===v||q.t.split('.')[0]===v)).slice(0,25)]]}
  ex=[];let html='';
- partes.forEach(([nom,qs,sk],p)=>{html+=`<h2>${nom}</h2>`;if(sk)html+=`<div class="card ctx">${SUPUESTOS[sk].contexto}</div>`;
+ partes.forEach(([nom,qs,sk],p)=>{
   (sk?qs:T.mezcla(qs)).forEach((q,n)=>{const i=ex.length,ord=T.mezcla([0,1,2,3]);ex.push({...q,p,ord});
-   html+=`<article class="card" id="q${i}"><b>${n+1}. ${T.esc(q.q)}</b><div class="opts">${ord.map((j,x)=>`<label><input type="radio" name="p${i}" value="${j}"><span><b>${LET[x]})</b> ${T.esc(q.o[j])}</span></label>`).join('')}</div><button class="clear" data-i="${i}">Dejar en blanco</button><div class="why" hidden></div></article>`})});
- $('list').innerHTML=html;$('res').innerHTML='';$('menu').hidden=true;$('run').hidden=false;$('fin').hidden=false;hecho=false;
+   html+=`<article class="card" id="q${i}" hidden><p class="small muted">${nom} · pregunta ${n+1} de ${qs.length}</p>${sk?`<div class="card ctx">${SUPUESTOS[sk].contexto}</div>`:''}<b>${n+1}. ${T.esc(q.q)}</b><div class="opts">${ord.map((j,x)=>`<label><input type="radio" name="p${i}" value="${j}"><span><b>${LET[x]})</b> ${T.esc(q.o[j])}</span></label>`).join('')}</div><div class="why" hidden aria-live="polite"></div></article>`})});
+ $('list').innerHTML=html;$('res').innerHTML='';$('menu').hidden=true;$('run').hidden=false;$('fin').hidden=false;hecho=false;ver(0);
  fin=min?Date.now()+min*60000:0;clearInterval(reloj);if(fin)reloj=setInterval(tic,500);tic();cuenta();scrollTo(0,0);
 }
+let actual=0;
+function ver(i){actual=i;ex.forEach((_,k)=>$('q'+k).hidden=k!==i);$('sig').hidden=false;boton();scrollTo(0,0)}
+function boton(){const r=document.querySelector(`input[name=p${actual}]:checked`),ult=actual===ex.length-1;$('sig').textContent=r?(ult?'Ver resultado':'Siguiente'):(ult?'Dejar en blanco y ver resultado':'Saltar (en blanco)')}
+/* corrige la pregunta nada más pulsar una opción */
+function marca(i){const box=$('q'+i),sel=box.querySelector('input:checked'),a=sel?+sel.value:-1,q=ex[i];
+ box.querySelectorAll('input').forEach(x=>{x.disabled=true;if(+x.value===0)x.parentElement.classList.add('right')});
+ if(a>0)sel.parentElement.classList.add('wrong');
+ const w=box.querySelector('.why');w.hidden=false;w.className='why'+(a===0?' ok':a>0?' mal':'');w.textContent=(a===0?'✓ Correcto. ':a<0?'En blanco. ':'✗ Incorrecto. ')+q.w+' ('+q.t+')'}
 function tic(){if(!fin){$('clock').textContent='Sin reloj';return}const s=Math.max(0,Math.ceil((fin-Date.now())/1000));$('clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(!s&&!hecho)corregir()}
 function cuenta(){$('cnt').textContent=document.querySelectorAll('#list input:checked').length+' / '+ex.length+' contestadas'}
 function corregir(){
- if(hecho)return;hecho=true;clearInterval(reloj);$('fin').hidden=true;
+ if(hecho)return;hecho=true;clearInterval(reloj);$('fin').hidden=true;$('sig').hidden=true;
  const mem=T.get('preg',{}),R=partes.map(()=>({ok:0,mal:0,bl:0})),porB={};
  ex.forEach((q,i)=>{const box=$('q'+i),sel=box.querySelector('input:checked'),a=sel?+sel.value:-1,r=R[q.p];
-  box.querySelectorAll('input').forEach(x=>{x.disabled=true;if(+x.value===0)x.parentElement.classList.add('right')});box.querySelector('.clear').hidden=true;
-  if(a===0)r.ok++;else if(a<0)r.bl++;else{r.mal++;sel.parentElement.classList.add('wrong')}
+  marca(i);box.hidden=false;
+  if(a===0)r.ok++;else if(a<0)r.bl++;else r.mal++;
   const b=q.s?'Supuesto':q.t.split('.')[0];porB[b]=porB[b]||[0,0];porB[b][1]++;if(a===0)porB[b][0]++;
-  const w=box.querySelector('.why');w.hidden=false;w.textContent=(a===0?'Acierto. ':a<0?'En blanco. ':'Error. ')+q.w+' ('+q.t+')';
   let m=mem[q.q];
   if(modo==='calc'){}else if(a!==0)mem[q.q]={f:1,n:0,due:T.dia()};
   else if(m&&m.f){m.n++;if(m.n>=3)m.f=0;m.due=T.dia(T.ESPERA[m.n])}
@@ -80,10 +87,10 @@ function corregir(){
 }
 function menu(){clearInterval(reloj);$('run').hidden=true;$('menu').hidden=false;const h=T.get('hist',[]);$('hist').innerHTML=h.length?'<table><tr><th>Fecha</th><th>Modo</th><th>Nota sobre 50</th></tr>'+h.map(x=>`<tr><td>${T.esc(x.d)}</td><td>${T.esc(x.m)}</td><td>${T.esc(x.n)}</td></tr>`).join('')+'</table>':'<p class="muted">Todavía no hay simulacros.</p>'}
 $('menu').addEventListener('click',e=>{const m=e.target.dataset.m;if(m)empezar(m)});
-$('list').addEventListener('change',cuenta);
-$('list').addEventListener('click',e=>{const i=e.target.dataset.i;if(i===undefined)return;document.getElementsByName('p'+i).forEach(x=>x.checked=false);cuenta()});
-$('fin').onclick=()=>{const n=ex.length-document.querySelectorAll('#list input:checked').length;if(!n||confirm('Quedan '+n+' en blanco. ¿Corregir?'))corregir()};
-$('salir').onclick=()=>{if(hecho||confirm('¿Salir sin corregir?'))menu()};
+$('list').addEventListener('change',e=>{marca(+e.target.name.slice(1));cuenta();boton()});
+$('sig').onclick=()=>{if(actual<ex.length-1)ver(actual+1);else corregir()};
+$('fin').onclick=()=>{const n=ex.length-document.querySelectorAll('#list input:checked').length;if(!n||confirm('Quedan '+n+' en blanco. ¿Terminar ya?'))corregir()};
+$('salir').onclick=()=>{if(hecho||confirm('¿Salir sin guardar este examen?'))menu()};
 $('exp').onclick=()=>{const d={};['temas','preg','hist','plan','visto'].forEach(k=>d[k]=T.get(k,null));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='progreso-tai.json';a.click()};
 $('imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());['temas','preg','hist','plan','visto'].forEach(k=>{if(d[k])T.set(k,d[k])});menu();alert('Progreso importado.')}catch(_){alert('Archivo no válido.')}};
 menu();
