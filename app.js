@@ -11,7 +11,7 @@ const T={
 };
 {
 const here=location.pathname.split('/').pop()||'index.html';
-const P=[['temario.html','Temario'],['examen.html','Tests'],['redes.html','Redes'],['plan.html','Plan']];
+const P=[['examen.html','Exámenes'],['redes.html','Redes']];
 const b=document.createElement('div');b.className='barra';
 b.innerHTML='<nav class="in" aria-label="Secciones"><a class="m" href="index.html">Oposición TAI</a>'+P.map(([h,t])=>`<a href="${h}"${h===here?' aria-current="page"':''}>${t}</a>`).join('')+'</nav>';
 document.body.prepend(b);

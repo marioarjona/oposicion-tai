@@ -14,6 +14,7 @@
 <p class="muted">Acierto +1, error −1/3, en blanco 0.</p>
 <div class="card"><h2 style="margin-top:0">Simulacro completo</h2><p>80 preguntas + un supuesto de 20, en 120 minutos.</p>
 <div class="row"><label>Supuesto: <select id="sup"><option value="desarrollo">Desarrollo (II y III)</option><option value="sistemas">Sistemas (II y IV)</option></select></label><button class="btn" data-m="completo">Empezar simulacro</button></div></div>
+<div class="card"><h2 style="margin-top:0">Examen rápido</h2><div class="row"><button class="btn" data-m="r20">20 preguntas</button><button class="btn" data-m="r40">40 preguntas</button><button class="btn sec" data-m="nuevas">Solo las que no he visto</button><button class="btn sec" data-m="calc">Cálculo sin límite (redes, bases, RAID)</button></div></div>
 <div class="card"><h2 style="margin-top:0">Práctica</h2>
 <div class="row"><button class="btn sec" data-m="parte1">Solo parte 1 (80, 90 min)</button><button class="btn sec" data-m="supuesto">Solo supuesto (30 min)</button><button class="btn sec" data-m="fallos">Mis fallos</button></div>
 <div class="row"><label>Bloque o tema: <select id="tema"></select></label><button class="btn sec" data-m="tema">Test sin reloj</button></div>
@@ -26,8 +27,10 @@
 <div id="res"></div><div id="list"></div>
 </div>
 </main>
-<script src="temas.js"></script><script src="preguntas.js"></script>
+<script src="preguntas.js"></script><script src="preguntas2.js"></script><script src="generador.js"></script>
 <script>
+const BLOQUES={I:'Estado y administración electrónica',II:'Tecnología básica',III:'Desarrollo',IV:'Sistemas y comunicaciones'};
+const TEMAS=[...new Set(BANCO.map(q=>q[0]))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true})).map(t=>[t,'Tema '+t.split('.')[1]]);
 const $=id=>document.getElementById(id),LET='abcd';
 let ex=[],partes=[],fin=0,reloj=null,hecho=false,modo='';
 const todas=[...BANCO.map(q=>({t:q[0],q:q[1],o:q.slice(2,6),w:q[6]})),...Object.entries(SUPUESTOS).flatMap(([k,s])=>s.p.map(q=>({t:'Supuesto '+k,s:k,q:q[0],o:q.slice(1,5),w:q[5]})))];
@@ -41,6 +44,9 @@ function empezar(m){
  else if(m==='parte1'){partes=[['Parte 1',reparto(80)]];min=90}
  else if(m==='supuesto'){partes=[['Parte 2 · '+SUPUESTOS[k].titulo,supu(k),k]];min=30}
  else if(m==='fallos'){const s=T.get('preg',{}),h=T.dia();const f=todas.filter(q=>s[q.q]&&s[q.q].f&&s[q.q].due<=h);if(!f.length)return alert('No tienes fallos pendientes para hoy.');partes=[['Repaso de fallos',T.mezcla(f).slice(0,30)]]}
+ else if(m==='r20'||m==='r40'){const n=+m.slice(1);partes=[['Examen rápido',reparto(n)]];min=n}
+ else if(m==='calc'){partes=[['Cálculo',generar(20)]]}
+ else if(m==='nuevas'){const s=T.get('visto',{}),f=banco.filter(q=>!s[q.q]);if(!f.length)return alert('Ya has visto todo el banco.');partes=[['Preguntas nuevas',T.mezcla(f).slice(0,30)]]}
  else{const v=$('tema').value;partes=[['Test '+v,T.mezcla(banco.filter(q=>q.t===v||q.t.split('.')[0]===v)).slice(0,25)]]}
  ex=[];let html='';
  partes.forEach(([nom,qs,sk],p)=>{html+=`<h2>${nom}</h2>`;if(sk)html+=`<div class="card ctx">${SUPUESTOS[sk].contexto}</div>`;
@@ -60,10 +66,11 @@ function corregir(){
   const b=q.s?'Supuesto':q.t.split('.')[0];porB[b]=porB[b]||[0,0];porB[b][1]++;if(a===0)porB[b][0]++;
   const w=box.querySelector('.why');w.hidden=false;w.textContent=(a===0?'Acierto. ':a<0?'En blanco. ':'Error. ')+q.w+' ('+q.t+')';
   let m=mem[q.q];
-  if(a!==0)mem[q.q]={f:1,n:0,due:T.dia()};
+  if(modo==='calc'){}else if(a!==0)mem[q.q]={f:1,n:0,due:T.dia()};
   else if(m&&m.f){m.n++;if(m.n>=3)m.f=0;m.due=T.dia(T.ESPERA[m.n])}
  });
  T.set('preg',mem);
+ const v=T.get('visto',{});ex.forEach(q=>{if(modo!=='calc')v[q.q]=1});T.set('visto',v);
  const filas=partes.map(([nom],p)=>{const r=R[p],tot=r.ok+r.mal+r.bl,net=Math.max(0,r.ok-r.mal/3),nota=net/tot*50;return{nom,r,net,tot,nota}});
  const oficial=['completo','parte1','supuesto'].includes(modo);
  $('res').innerHTML=filas.map(f=>`<div class="card ctx"><h2 style="margin-top:0">${f.nom}</h2><div class="stats"><div>Aciertos<b>${f.r.ok}</b></div><div>Errores<b>${f.r.mal}</b></div><div>Blancas<b>${f.r.bl}</b></div><div>Directa<b>${T.num(f.net)}/${f.tot}</b></div><div>Sobre 50<b>${T.num(f.nota)}</b></div></div>${oficial?`<p>${f.nota>=25?'Llegas a 25 en equivalencia lineal.':'No llegas a 25 en equivalencia lineal.'}</p>`:''}</div>`).join('')+
@@ -77,9 +84,9 @@ $('list').addEventListener('change',cuenta);
 $('list').addEventListener('click',e=>{const i=e.target.dataset.i;if(i===undefined)return;document.getElementsByName('p'+i).forEach(x=>x.checked=false);cuenta()});
 $('fin').onclick=()=>{const n=ex.length-document.querySelectorAll('#list input:checked').length;if(!n||confirm('Quedan '+n+' en blanco. ¿Corregir?'))corregir()};
 $('salir').onclick=()=>{if(hecho||confirm('¿Salir sin corregir?'))menu()};
-$('exp').onclick=()=>{const d={};['temas','preg','hist','plan'].forEach(k=>d[k]=T.get(k,null));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='progreso-tai.json';a.click()};
-$('imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());['temas','preg','hist','plan'].forEach(k=>{if(d[k])T.set(k,d[k])});menu();alert('Progreso importado.')}catch(_){alert('Archivo no válido.')}};
+$('exp').onclick=()=>{const d={};['temas','preg','hist','plan','visto'].forEach(k=>d[k]=T.get(k,null));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='progreso-tai.json';a.click()};
+$('imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());['temas','preg','hist','plan','visto'].forEach(k=>{if(d[k])T.set(k,d[k])});menu();alert('Progreso importado.')}catch(_){alert('Archivo no válido.')}};
 menu();
-const h=location.hash.slice(1);if(h==='fallos')empezar('fallos');if(h.startsWith('tema=')){$('tema').value=h.slice(5);empezar('tema')}
+const h=location.hash.slice(1);if(['fallos','r20','r40','calc'].includes(h))empezar(h);if(h.startsWith('tema=')){$('tema').value=h.slice(5);empezar('tema')}
 </script>
 </body></html>
