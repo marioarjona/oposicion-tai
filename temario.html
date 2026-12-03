@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temario TAI</title>
+<link rel="stylesheet" href="tai.css">
+</head>
+<body>
+<script src="app.js"></script>
+<main class="wrap">
+<h1>Temario: 34 temas</h1>
+<p class="muted">Orden y epígrafes del Anexo V. Las ideas son un guion de repaso, no sustituyen a la norma ni a un temario desarrollado.</p>
+<progress id="pr" max="34" value="0" aria-label="Temas estudiados"></progress><p class="small muted" id="prt"></p>
+<div id="lista"></div>
+</main>
+<script src="temas.js"></script><script src="preguntas.js"></script>
+<script>
+const L=document.getElementById('lista');
+function pinta(abierto){
+ const rep=T.get('temas',{}),hoy=T.dia();
+ L.innerHTML=Object.entries(BLOQUES).map(([b,n])=>`<h2>Bloque ${b} · ${n}</h2>`+TEMAS.filter(t=>t[0].split('.')[0]===b).map(t=>{
+  const r=rep[t[0]],n=BANCO.filter(q=>q[0]===t[0]).length;
+  const est=!r?'Sin estudiar':r.due<=hoy?'Repasar hoy':'Próximo repaso '+r.due.split('-').reverse().join('/');
+  return `<details class="card" id="${t[0]}"${t[0]===abierto?' open':''}><summary>${t[0]} · ${t[1]} <span class="small muted">(${est})</span></summary><ul>${t[2].map(x=>`<li>${x}</li>`).join('')}</ul><div class="row"><button class="btn" data-t="${t[0]}">Lo he estudiado</button><a href="examen.html#tema=${t[0]}">Test del tema (${n})</a></div></details>`}).join('')).join('');
+ const c=Object.keys(rep).length;document.getElementById('pr').value=c;document.getElementById('prt').textContent=c+' de 34 estudiados';
+}
+L.onclick=e=>{const id=e.target.dataset.t;if(!id)return;const rep=T.get('temas',{}),r=rep[id]||{n:0};r.n=Math.min(r.n+1,5);r.due=T.dia(T.ESPERA[r.n]);rep[id]=r;T.set('temas',rep);pinta(id)};
+const h=location.hash.slice(1);pinta(h);if(h)document.getElementById(h)?.scrollIntoView();
+</script>
+</body></html>

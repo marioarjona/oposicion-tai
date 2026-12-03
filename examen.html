@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tests y simulacro TAI</title>
+<link rel="stylesheet" href="tai.css">
+</head>
+<body>
+<script src="app.js"></script>
+<main class="wrap">
+<div id="menu">
+<h1>Tests y simulacro</h1>
+<p class="muted">Acierto +1, error −1/3, en blanco 0.</p>
+<div class="card"><h2 style="margin-top:0">Simulacro completo</h2><p>80 preguntas + un supuesto de 20, en 120 minutos.</p>
+<div class="row"><label>Supuesto: <select id="sup"><option value="desarrollo">Desarrollo (II y III)</option><option value="sistemas">Sistemas (II y IV)</option></select></label><button class="btn" data-m="completo">Empezar simulacro</button></div></div>
+<div class="card"><h2 style="margin-top:0">Práctica</h2>
+<div class="row"><button class="btn sec" data-m="parte1">Solo parte 1 (80, 90 min)</button><button class="btn sec" data-m="supuesto">Solo supuesto (30 min)</button><button class="btn sec" data-m="fallos">Mis fallos</button></div>
+<div class="row"><label>Bloque o tema: <select id="tema"></select></label><button class="btn sec" data-m="tema">Test sin reloj</button></div>
+<p class="small muted">Los 90 y 30 minutos de las partes sueltas son un reparto de entrenamiento: en el examen hay 120 para todo.</p></div>
+<h2>Historial</h2><div class="scroll" id="hist"></div>
+<div class="row"><button class="btn sec" id="exp">Exportar progreso</button><label class="small">Importar: <input type="file" id="imp" accept="application/json"></label></div>
+</div>
+<div id="run" hidden>
+<div class="top row"><span class="clock" id="clock"></span><span id="cnt" class="muted"></span><button class="btn" id="fin">Corregir</button><button class="btn sec" id="salir">Salir</button></div>
+<div id="res"></div><div id="list"></div>
+</div>
+</main>
+<script src="temas.js"></script><script src="preguntas.js"></script>
+<script>
+const $=id=>document.getElementById(id),LET='abcd';
+let ex=[],partes=[],fin=0,reloj=null,hecho=false,modo='';
+const todas=[...BANCO.map(q=>({t:q[0],q:q[1],o:q.slice(2,6),w:q[6]})),...Object.entries(SUPUESTOS).flatMap(([k,s])=>s.p.map(q=>({t:'Supuesto '+k,s:k,q:q[0],o:q.slice(1,5),w:q[5]})))];
+const banco=todas.filter(q=>!q.s),supu=k=>todas.filter(q=>q.s===k);
+/* reparte las preguntas entre bloques según su número de temas */
+function reparto(n){const cupo={I:21,II:14,III:21,IV:24};let r=[];for(const[b,c]of Object.entries(cupo))r.push(...T.mezcla(banco.filter(q=>q.t.split('.')[0]===b)).slice(0,Math.round(c*n/80)));if(r.length<n)r.push(...T.mezcla(banco.filter(q=>!r.includes(q))).slice(0,n-r.length));return T.mezcla(r).slice(0,n)}
+$('tema').innerHTML=Object.entries(BLOQUES).map(([b,n])=>`<optgroup label="Bloque ${b}"><option value="${b}">Todo el bloque ${b}</option>${TEMAS.filter(t=>t[0].split('.')[0]===b).map(t=>`<option value="${t[0]}">${t[0]} · ${t[1]}</option>`).join('')}</optgroup>`).join('');
+function empezar(m){
+ const k=$('sup').value;modo=m;let min=0;
+ if(m==='completo'){partes=[['Parte 1',reparto(80)],['Parte 2 · '+SUPUESTOS[k].titulo,supu(k),k]];min=120}
+ else if(m==='parte1'){partes=[['Parte 1',reparto(80)]];min=90}
+ else if(m==='supuesto'){partes=[['Parte 2 · '+SUPUESTOS[k].titulo,supu(k),k]];min=30}
+ else if(m==='fallos'){const s=T.get('preg',{}),h=T.dia();const f=todas.filter(q=>s[q.q]&&s[q.q].f&&s[q.q].due<=h);if(!f.length)return alert('No tienes fallos pendientes para hoy.');partes=[['Repaso de fallos',T.mezcla(f).slice(0,30)]]}
+ else{const v=$('tema').value;partes=[['Test '+v,T.mezcla(banco.filter(q=>q.t===v||q.t.split('.')[0]===v)).slice(0,25)]]}
+ ex=[];let html='';
+ partes.forEach(([nom,qs,sk],p)=>{html+=`<h2>${nom}</h2>`;if(sk)html+=`<div class="card ctx">${SUPUESTOS[sk].contexto}</div>`;
+  (sk?qs:T.mezcla(qs)).forEach((q,n)=>{const i=ex.length,ord=T.mezcla([0,1,2,3]);ex.push({...q,p,ord});
+   html+=`<article class="card" id="q${i}"><b>${n+1}. ${T.esc(q.q)}</b><div class="opts">${ord.map((j,x)=>`<label><input type="radio" name="p${i}" value="${j}"><span><b>${LET[x]})</b> ${T.esc(q.o[j])}</span></label>`).join('')}</div><button class="clear" data-i="${i}">Dejar en blanco</button><div class="why" hidden></div></article>`})});
+ $('list').innerHTML=html;$('res').innerHTML='';$('menu').hidden=true;$('run').hidden=false;$('fin').hidden=false;hecho=false;
+ fin=min?Date.now()+min*60000:0;clearInterval(reloj);if(fin)reloj=setInterval(tic,500);tic();cuenta();scrollTo(0,0);
+}
+function tic(){if(!fin){$('clock').textContent='Sin reloj';return}const s=Math.max(0,Math.ceil((fin-Date.now())/1000));$('clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(!s&&!hecho)corregir()}
+function cuenta(){$('cnt').textContent=document.querySelectorAll('#list input:checked').length+' / '+ex.length+' contestadas'}
+function corregir(){
+ if(hecho)return;hecho=true;clearInterval(reloj);$('fin').hidden=true;
+ const mem=T.get('preg',{}),R=partes.map(()=>({ok:0,mal:0,bl:0})),porB={};
+ ex.forEach((q,i)=>{const box=$('q'+i),sel=box.querySelector('input:checked'),a=sel?+sel.value:-1,r=R[q.p];
+  box.querySelectorAll('input').forEach(x=>{x.disabled=true;if(+x.value===0)x.parentElement.classList.add('right')});box.querySelector('.clear').hidden=true;
+  if(a===0)r.ok++;else if(a<0)r.bl++;else{r.mal++;sel.parentElement.classList.add('wrong')}
+  const b=q.s?'Supuesto':q.t.split('.')[0];porB[b]=porB[b]||[0,0];porB[b][1]++;if(a===0)porB[b][0]++;
+  const w=box.querySelector('.why');w.hidden=false;w.textContent=(a===0?'Acierto. ':a<0?'En blanco. ':'Error. ')+q.w+' ('+q.t+')';
+  let m=mem[q.q];
+  if(a!==0)mem[q.q]={f:1,n:0,due:T.dia()};
+  else if(m&&m.f){m.n++;if(m.n>=3)m.f=0;m.due=T.dia(T.ESPERA[m.n])}
+ });
+ T.set('preg',mem);
+ const filas=partes.map(([nom],p)=>{const r=R[p],tot=r.ok+r.mal+r.bl,net=Math.max(0,r.ok-r.mal/3),nota=net/tot*50;return{nom,r,net,tot,nota}});
+ const oficial=['completo','parte1','supuesto'].includes(modo);
+ $('res').innerHTML=filas.map(f=>`<div class="card ctx"><h2 style="margin-top:0">${f.nom}</h2><div class="stats"><div>Aciertos<b>${f.r.ok}</b></div><div>Errores<b>${f.r.mal}</b></div><div>Blancas<b>${f.r.bl}</b></div><div>Directa<b>${T.num(f.net)}/${f.tot}</b></div><div>Sobre 50<b>${T.num(f.nota)}</b></div></div>${oficial?`<p>${f.nota>=25?'Llegas a 25 en equivalencia lineal.':'No llegas a 25 en equivalencia lineal.'}</p>`:''}</div>`).join('')+
+  `<p><b>Aciertos por bloque:</b> ${Object.entries(porB).map(([b,[o,n]])=>b+': '+o+'/'+n).join(' · ')}</p><p class="small muted">La nota sobre 50 es una conversión lineal orientativa. El corte real lo fija el tribunal.</p>`;
+ if(oficial){const h=T.get('hist',[]);h.unshift({d:T.dia(),m:modo,n:filas.map(f=>T.num(f.nota)).join(' + ')});T.set('hist',h.slice(0,30))}
+ scrollTo(0,0);
+}
+function menu(){clearInterval(reloj);$('run').hidden=true;$('menu').hidden=false;const h=T.get('hist',[]);$('hist').innerHTML=h.length?'<table><tr><th>Fecha</th><th>Modo</th><th>Nota sobre 50</th></tr>'+h.map(x=>`<tr><td>${T.esc(x.d)}</td><td>${T.esc(x.m)}</td><td>${T.esc(x.n)}</td></tr>`).join('')+'</table>':'<p class="muted">Todavía no hay simulacros.</p>'}
+$('menu').addEventListener('click',e=>{const m=e.target.dataset.m;if(m)empezar(m)});
+$('list').addEventListener('change',cuenta);
+$('list').addEventListener('click',e=>{const i=e.target.dataset.i;if(i===undefined)return;document.getElementsByName('p'+i).forEach(x=>x.checked=false);cuenta()});
+$('fin').onclick=()=>{const n=ex.length-document.querySelectorAll('#list input:checked').length;if(!n||confirm('Quedan '+n+' en blanco. ¿Corregir?'))corregir()};
+$('salir').onclick=()=>{if(hecho||confirm('¿Salir sin corregir?'))menu()};
+$('exp').onclick=()=>{const d={};['temas','preg','hist','plan'].forEach(k=>d[k]=T.get(k,null));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='progreso-tai.json';a.click()};
+$('imp').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());['temas','preg','hist','plan'].forEach(k=>{if(d[k])T.set(k,d[k])});menu();alert('Progreso importado.')}catch(_){alert('Archivo no válido.')}};
+menu();
+const h=location.hash.slice(1);if(h==='fallos')empezar('fallos');if(h.startsWith('tema=')){$('tema').value=h.slice(5);empezar('tema')}
+</script>
+</body></html>
